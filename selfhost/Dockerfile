@@ -66,9 +66,9 @@ RUN apk add --no-cache bash git jq postgresql-client make python3 build-base \
 COPY --chown=plasmic:plasmic --from=builder /plasmic /plasmic
 # `selfhost` is a named build context (see the workflow), kept out of the main context.
 COPY --from=selfhost entrypoint.sh /usr/local/bin/plasmic-entrypoint
-COPY --from=selfhost serve-static.patch /tmp/serve-static.patch
+COPY --from=selfhost serve-static.patch mail.patch /tmp/
 RUN chmod +x /usr/local/bin/plasmic-entrypoint \
- && cd /plasmic && git apply /tmp/serve-static.patch && rm /tmp/serve-static.patch
+ && cd /plasmic && git apply /tmp/serve-static.patch /tmp/mail.patch && rm /tmp/*.patch
 
 USER plasmic
 WORKDIR /plasmic/platform/wab

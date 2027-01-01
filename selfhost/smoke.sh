@@ -14,7 +14,7 @@ docker run -d --name plasmic --network plasmic-smoke -p 3004:3004 \
   -e PUBLIC_URL=http://localhost:3004 \
   -e POSTGRES_HOST=plasmic-db -e POSTGRES_ADMIN_PASSWORD=smoke-admin-pw \
   -e WAB_DB_PASSWORD=smoke-wab-pw -e SESSION_SECRET=smoke-session-secret \
-  -e PLASMIC_ENCRYPTION_KEY=smoke-legacy-key -e PLASMIC_ENCRYPTION_KEY_V2=smoke-v2-seed \
+  -e MAIL_TRANSPORT=log -e PLASMIC_ENCRYPTION_KEY=smoke-legacy-key -e PLASMIC_ENCRYPTION_KEY_V2=smoke-v2-seed \
   "$IMG" >/dev/null
 
 echo "waiting for the app ..."

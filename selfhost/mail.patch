@@ -1,0 +1,38 @@
+diff --git a/platform/wab/src/wab/server/emails/Mailer.ts b/platform/wab/src/wab/server/emails/Mailer.ts
+index 837d618..3088dee 100644
+--- a/platform/wab/src/wab/server/emails/Mailer.ts
++++ b/platform/wab/src/wab/server/emails/Mailer.ts
+@@ -76,10 +76,33 @@ export interface CreateMailerOptions {
+   pool?: boolean;
+ }
+ 
++/** Self-hosting (avghq fork): logs the mail, links included, instead of sending it. */
++class LogMailer implements Mailer {
++  async sendMail(mailOptions: SendMailOptions): Promise<void> {
++    logger.info(`MAIL NOT SENT (MAIL_TRANSPORT=log)`, mailOptions);
++  }
++}
++
+ export function createMailer({
+   prod = false,
+   pool = false,
+ }: CreateMailerOptions = {}): Mailer {
++  // Self-hosting (avghq fork): MAIL_TRANSPORT=log | smtp (with SMTP_HOST, SMTP_PORT,
++  // SMTP_SECURE and EMAIL_SMTP_USER / EMAIL_SMTP_PASSWORD) picks the mailer.
++  if (process.env.MAIL_TRANSPORT === "log") {
++    return new LogMailer();
++  }
++  if (process.env.MAIL_TRANSPORT === "smtp") {
++    return new NodeMailer(
++      createTransport({
++        host: process.env.SMTP_HOST,
++        port: Number(process.env.SMTP_PORT ?? 587),
++        secure: process.env.SMTP_SECURE === "true",
++        auth: getSmtpAuth(),
++        ...(pool && { pool: true }),
++      }),
++    );
++  }
+   if (prod || process.env.NODE_ENV === "production") {
+     const resendApiKey = getResendApiKey();
+     if (resendApiKey) {

@@ -4,7 +4,10 @@ Behind the panel's proxy requests arrive as https, so session cookies are Secure
 this script sends X-Forwarded-Proto: https and carries cookies by hand.
 """
 import json
+import re
+import subprocess
 import sys
+import urllib.parse
 import urllib.request
 
 BASE = "http://127.0.0.1:3004"
@@ -55,6 +58,16 @@ check("sign-up succeeds", '"status":true' in text.replace(" ", ""), text)
 
 status, text = call("GET", "/api/v1/auth/self", csrf=csrf)
 check("session works", "smoke@example.org" in text, text)
+
+# MAIL_TRANSPORT=log: the verification link is in the app log.
+logs = subprocess.run(["docker", "logs", "plasmic"], capture_output=True, text=True)
+match = re.search(r"email-verification\?token=([^\\\"&\s<]+)", logs.stdout + logs.stderr)
+check("verification mail logged", bool(match), "no token in log")
+if match:
+    token = urllib.parse.unquote(match.group(1))
+    status, text = call("POST", "/api/v1/auth/confirmEmail", {"email": "smoke@example.org", "token": token}, csrf)
+    print("confirm response:", text[:200])
+    check("email confirmed", '"status":true' in text.replace(" ", ""), text)
 
 status, text = call("POST", "/api/v1/projects", {"name": "smoke"}, csrf)
 print("create-project response:", status, text[:400])
