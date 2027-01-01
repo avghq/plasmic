@@ -10,7 +10,7 @@ set -euo pipefail
 : "${WAB_DB_PASSWORD:?WAB_DB_PASSWORD is required}"
 : "${SESSION_SECRET:?SESSION_SECRET is required}"
 : "${PLASMIC_ENCRYPTION_KEY:?PLASMIC_ENCRYPTION_KEY is required (any long random string)}"
-: "${PLASMIC_ENCRYPTION_KEY_V2:?PLASMIC_ENCRYPTION_KEY_V2 is required (64 hex characters)}"
+: "${PLASMIC_ENCRYPTION_KEY_V2:?PLASMIC_ENCRYPTION_KEY_V2 is required (any long random string; hashed to 32 bytes hex)}"
 
 cd /plasmic/platform/wab
 
@@ -21,7 +21,9 @@ node -e '
   const fs = require("fs");
   fs.writeFileSync(process.env.PLASMIC_SECRETS_FILE, JSON.stringify({
     encryptionKey: process.env.PLASMIC_ENCRYPTION_KEY,
-    encryptionKeyV2: process.env.PLASMIC_ENCRYPTION_KEY_V2,
+    // Plasmic wants 32 bytes as 64 hex characters: derive them from any long random string.
+    encryptionKeyV2: require("crypto").createHash("sha256")
+      .update(process.env.PLASMIC_ENCRYPTION_KEY_V2).digest("hex"),
   }));
 '
 
