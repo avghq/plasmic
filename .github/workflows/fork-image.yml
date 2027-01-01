@@ -39,6 +39,8 @@ jobs:
         with:
           context: .
           file: selfhost/Dockerfile
+          build-contexts: |
+            selfhost=./selfhost
           push: true
           platforms: linux/amd64
           tags: ghcr.io/avghq/plasmic:sha-${{ github.sha }}
