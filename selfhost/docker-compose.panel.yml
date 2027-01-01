@@ -5,7 +5,7 @@
 # losing PLASMIC_ENCRYPTION_KEY* makes stored credentials unreadable, so copy them off-server).
 services:
   plasmic:
-    image: ghcr.io/avghq/plasmic:sha-REPLACE_WITH_BUILT_TAG
+    image: ghcr.io/avghq/plasmic:sha-0ad039b37a0c8211ad8abeb20e8509805c6feef9
     restart: unless-stopped
     depends_on:
       plasmic-db:
@@ -23,6 +23,7 @@ services:
       - PLASMIC_ENCRYPTION_KEY_V2=${SERVICE_PASSWORD_64_ENCKEYV2}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-[]}
       - MAX_HEAP_SIZE=6144
+      - MAIL_TRANSPORT=${MAIL_TRANSPORT:-log}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3004/ >/dev/null 2>&1 || exit 1"]
       interval: 30s
