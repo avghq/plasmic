@@ -1,0 +1,43 @@
+diff --git a/platform/wab/src/wab/server/AppServer.ts b/platform/wab/src/wab/server/AppServer.ts
+index f29e58c..2bcfde0 100644
+--- a/platform/wab/src/wab/server/AppServer.ts
++++ b/platform/wab/src/wab/server/AppServer.ts
+@@ -655,6 +655,17 @@ function addStaticRoutes(app: express.Application) {
+   app.use(cors(), express.static("public"));
+ }
+ 
++/** Serves the Studio's index.html for client-side routes (self-hosting only). */
++function addSpaFallback(app: express.Application) {
++  app.get("*", (req: Request, res: Response, next: NextFunction) => {
++    if (req.path.startsWith("/api/") || req.path.startsWith("/static/")) {
++      next();
++      return;
++    }
++    res.sendFile(path.resolve("build/index.html"));
++  });
++}
++
+ function addOptionsRoutes(app: express.Application) {
+   // Add CORS preflight routes before all the middlewares to avoid
+   // connecting to the DB unnecessarily.
+@@ -1919,12 +1930,19 @@ export async function createApp(
+ 
+   addMiddlewares(app, config, opts);
+ 
+-  if (!config.production) {
++  // Self-hosting (avghq fork): production normally serves the Studio files from a
++  // CDN. With SERVE_STATIC=1 this server serves platform/wab/build itself.
++  const serveStatic = process.env.SERVE_STATIC === "1";
++  if (!config.production || serveStatic) {
+     addStaticRoutes(app);
+   }
+ 
+   addRoutes(app);
+ 
++  if (serveStatic) {
++    addSpaFallback(app);
++  }
++
+   // Only error middlewares will be called after this
+   // Add ERROR handlers
+   //

@@ -1,0 +1,50 @@
+# Compose for the Lumendei Deploy panel (Coolify fork). No published ports: the panel's
+# proxy routes the two domains (Studio and canvas host) to port 3004 of `plasmic`.
+# Secrets are panel-generated (SERVICE_PASSWORD_*); nothing secret is in this file.
+# Persisted state: Postgres data and the encryption seeds (the panel keeps the seeds;
+# losing PLASMIC_ENCRYPTION_KEY* makes stored credentials unreadable, so copy them off-server).
+services:
+  plasmic:
+    image: ghcr.io/avghq/plasmic:sha-0ad039b37a0c8211ad8abeb20e8509805c6feef9
+    restart: unless-stopped
+    depends_on:
+      plasmic-db:
+        condition: service_healthy
+    mem_limit: 10g
+    cpus: 3
+    environment:
+      - PUBLIC_URL=https://plasmic.avghq.com
+      - POSTGRES_HOST=plasmic-db
+      - POSTGRES_ADMIN_USER=postgres
+      - POSTGRES_ADMIN_PASSWORD=${SERVICE_PASSWORD_PGADMIN}
+      - WAB_DB_PASSWORD=${SERVICE_PASSWORD_WABDB}
+      - SESSION_SECRET=${SERVICE_PASSWORD_64_SESSION}
+      - PLASMIC_ENCRYPTION_KEY=${SERVICE_PASSWORD_64_ENCKEY}
+      - PLASMIC_ENCRYPTION_KEY_V2=${SERVICE_PASSWORD_64_ENCKEYV2}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-[]}
+      - MAX_HEAP_SIZE=6144
+      - MAIL_TRANSPORT=${MAIL_TRANSPORT:-log}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3004/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+  plasmic-db:
+    image: postgres:18
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_PGADMIN}
+    volumes:
+      - plasmic-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  plasmic-postgres:
