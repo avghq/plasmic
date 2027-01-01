@@ -56,6 +56,8 @@ status, text = call(
 print("sign-up response:", text[:300])
 check("sign-up succeeds", '"status":true' in text.replace(" ", ""), text)
 
+# Logging in regenerates the session, so the CSRF token changes.
+csrf = json.loads(call("GET", "/api/v1/auth/csrf")[1])["csrf"]
 status, text = call("GET", "/api/v1/auth/self", csrf=csrf)
 check("session works", "smoke@example.org" in text, text)
 
@@ -68,6 +70,7 @@ if match:
     status, text = call("POST", "/api/v1/auth/confirmEmail", {"email": "smoke@example.org", "token": token}, csrf)
     print("confirm response:", text[:200])
     check("email confirmed", '"status":true' in text.replace(" ", ""), text)
+    csrf = json.loads(call("GET", "/api/v1/auth/csrf")[1])["csrf"]
 
 status, text = call("POST", "/api/v1/projects", {"name": "smoke"}, csrf)
 print("create-project response:", status, text[:400])
