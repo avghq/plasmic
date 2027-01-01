@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1
+#
+# Production-style single image for self-hosting Plasmic Studio (avghq fork).
+# Build context: the repository root.  Example:
+#   docker build -f selfhost/Dockerfile \
+#     --build-arg PUBLIC_URL=https://plasmic.example.com \
+#     --build-arg HOST_URL=https://plasmic-host.example.com .
+#
+# Upstream only documents a dev stack (docker-compose.yml, `pnpm dev`). This image
+# follows the same setup steps as platform/wab/tools/docker-dev/Dockerfile.dev.aio
+# but then builds the Studio frontend for production (`rsbuild build`) so the
+# backend (port 3004) serves it from platform/wab/build. No file watchers.
+#
+# The public URLs are baked into the frontend bundle at build time.
+
+FROM node:24.22.1-alpine AS builder
+
+ARG PUBLIC_URL=https://plasmic.avghq.com
+ARG HOST_URL=https://plasmic-host.avghq.com
+
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    CI=1
+
+RUN apk add --no-cache bash git curl wget python3 py3-pip postgresql-client build-base make
+RUN corepack enable pnpm
+
+WORKDIR /plasmic
+COPY . .
+
+# Same as the upstream dev image: build secrets are placeholders only used at build
+# time; they are NOT copied into the runtime image.
+RUN mkdir -p /tmp/.plasmic \
+ && cp platform/wab/tools/docker-dev/secrets.json /tmp/.plasmic/secrets.json \
+ && pnpm setup \
+ && pnpm build:canvas-packages
+
+# Studio frontend (production bundle), with the public URLs baked in.
+WORKDIR /plasmic/platform/wab
+RUN pnpm build-css \
+ && NODE_ENV=production \
+    NODE_OPTIONS=--max-old-space-size=10240 \
+    PUBLIC_URL=${PUBLIC_URL} \
+    STATIC_URL=${PUBLIC_URL} \
+    REACT_APP_PUBLIC_URL=${PUBLIC_URL} \
+    REACT_APP_DEFAULT_HOST_URL=${HOST_URL}/static/host.html \
+    pnpm rsbuild build
+
+# --- Runtime ---
+FROM node:24.22.1-alpine
+
+RUN apk add --no-cache bash git jq postgresql-client make python3 build-base \
+ && addgroup -S plasmic && adduser -S plasmic -G plasmic
+
+COPY --chown=plasmic:plasmic --from=builder /plasmic /plasmic
+COPY --chown=plasmic:plasmic selfhost/entrypoint.sh /usr/local/bin/plasmic-entrypoint
+RUN chmod +x /usr/local/bin/plasmic-entrypoint
+
+USER plasmic
+WORKDIR /plasmic/platform/wab
+
+ENV NODE_ENV=production
+EXPOSE 3004
+ENTRYPOINT ["/usr/local/bin/plasmic-entrypoint"]
