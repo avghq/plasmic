@@ -35,7 +35,9 @@ check "index.html served" "curl -sf http://127.0.0.1:3004/ | grep -qi '<html'"
 check "canvas host page served" "curl -sf http://127.0.0.1:3004/static/host.html | grep -qi 'plasmic'"
 
 JAR=/tmp/smoke.jar
-resp=$(curl -s -c $JAR -H 'content-type: application/json' \
+CSRF=$(curl -s -c $JAR -b $JAR http://127.0.0.1:3004/api/v1/auth/csrf | sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p')
+echo "csrf token length: ${#CSRF}"
+resp=$(curl -s -c $JAR -b $JAR -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
   -d '{"email":"smoke@example.org","password":"Sm0ke-Test-Passw0rd-xyz","firstName":"Smoke","lastName":"Test"}' \
   http://127.0.0.1:3004/api/v1/auth/sign-up)
 echo "sign-up response: $(echo "$resp" | head -c 300)"
@@ -43,7 +45,7 @@ check "sign-up succeeds" "echo '$resp' | grep -q '\"status\":true'"
 check "session works" "curl -sf -b $JAR http://127.0.0.1:3004/api/v1/auth/self | grep -q 'smoke@example.org'"
 
 # Informational: creating a project needs seeded pieces in some versions.
-echo "create-project response: $(curl -s -b $JAR -H 'content-type: application/json' -d '{"name":"smoke"}' http://127.0.0.1:3004/api/v1/projects | head -c 400)"
+echo "create-project response: $(curl -s -b $JAR -H "x-csrf-token: $CSRF" -H 'content-type: application/json' -d '{"name":"smoke"}' http://127.0.0.1:3004/api/v1/projects | head -c 400)"
 
 echo "--- app log tail ---"
 docker logs plasmic 2>&1 | tail -60
