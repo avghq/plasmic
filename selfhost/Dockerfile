@@ -35,10 +35,19 @@ RUN mkdir -p /tmp/.plasmic \
  && pnpm build:canvas-packages
 
 # Studio frontend (production bundle), with the public URLs baked in.
+# The production build insists on non-empty telemetry variables; they are placeholders
+# that point nowhere, so nothing is sent to Plasmic's analytics, error tracking or Stripe.
 WORKDIR /plasmic/platform/wab
 RUN pnpm build-css \
  && NODE_ENV=production \
     NODE_OPTIONS=--max-old-space-size=10240 \
+    POSTHOG_API_KEY=unused \
+    POSTHOG_HOST=http://127.0.0.1:1 \
+    POSTHOG_REVERSE_PROXY_HOST=http://127.0.0.1:1 \
+    SENTRY_DSN=http://unused@127.0.0.1:1/1 \
+    SENTRY_ORG_ID=0 \
+    SENTRY_PROJECT_ID=0 \
+    STRIPE_PUBLISHABLE_KEY=unused \
     PUBLIC_URL=${PUBLIC_URL} \
     STATIC_URL=${PUBLIC_URL} \
     REACT_APP_PUBLIC_URL=${PUBLIC_URL} \
